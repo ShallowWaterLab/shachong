@@ -1,0 +1,11 @@
+{
+  "allow_bypass": false,
+  "allow_auto": false,
+  "terminal": false,
+  "permission_mode": "default",
+  "model": null,
+  "extra_args": {},
+  "shell": null,
+  "terminal_keep_minutes": 30,
+  "max_message_mb": 64
+}

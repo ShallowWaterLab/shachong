@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- 取自 logo 原图的底色 -->
+    <color name="ic_logo_bg">#20201E</color>
+</resources>
