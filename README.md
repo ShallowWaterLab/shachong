@@ -107,6 +107,15 @@
 - 声音、振动、锁屏显示跟随系统，可以在 设置 → 通知 → 声音和振动 里按类别改（打开的是安卓自己的通知设置）。
 - 杀后台很狠的手机（小米、华为、OPPO 等）建议在 设置 → 通知 → 后台运行 里把随身沙虫设成不优化 / 无限制。
 
+## 语音输入
+
+- 手机直接连 Gemini Live API 做实时转写，不经过电脑，服务端没有改动。要用户自己填密钥（设置 → 语音输入）。
+- `VoiceCore.kt`：协议、出错分类、从录音到发送的流程，不依赖安卓界面；`VoiceAndroid.kt`：录音、密钥加密、联网判断；`VoiceUi.kt`：麦克风按钮、状态条、设置页。
+- 录音边录边写进缓存 `voice.pcm`，再从文件发出去。所以连接慢、中途断线都不丢，停止后从头重新转写。成功、取消、下次启动时删除。
+- 停止后发 `audioStreamEnd`：还有草稿没定稿就最多等 8 秒，已经定稿就等 0.8 秒没有新消息。一直不定稿就用草稿。
+- 输入框的文字存在 `vm.input`（每个会话一份草稿），不在界面里，离开页面不会丢。
+- 文档：https://ai.google.dev/gemini-api/docs/live-api/live-transcribe （2026-12-31 核对：模型 `gemini-transcribe-live-1`，单次最长 10 分钟，App 里限 9 分钟，热词最多 1000 个）。
+
 ## Agents' Bar
 
 - 设置 → Agents' Bar 里填网页地址（例如 `https://…/bar-xxxx/`），顶栏「⋮」菜单里就出现「Agents' Bar」；留空则没有这个入口。
@@ -158,6 +167,9 @@
 - **Windows 95 风格的顶栏自己画按钮**（在标题栏下面的菜单栏里），不走通用的按钮行；给顶栏加东西要把 `LTopBar` 每个分支都看一遍。
 - **标签栏 `SkinTabs` 自己会横向滚动**，外面不要再包 `horizontalScroll`（会崩）。要长按传 `onLong`，要末尾的「＋」传 `onAdd`；系统风格用 `MaterialTabs`，参数一样。加新风格时，每一格的点按用 `TabCell.tap`，别自己写 `clickable`，否则长按没了。
 - **标签的弹窗放在看板列表外面**（`BoardScreen` 里），草稿放在 `vm.tagDraft`：放进列表项里，一滚动或刷新就没了。
+- **语音密钥放请求头 `x-goog-api-key`，不放网址**：网址会出现在网络库的报错里。Google 的原始报错也不显示、不写日志。
+- **Google 的 JSON 走二进制帧**，`onMessage` 两种都要接。密钥错是 1007、没权限是 1008、额度是 1011，主要靠原因文字区分（`VoiceRules.classify`）。
+- **主题输入栏加东西**：`SkinInput` 和 `LInput` 每个分支都要放，麦克风是传进去的 `mic`。
 - `SkinDialogs.kt` 里已经有 `MenuEntry` 类，顶栏菜单用的是 `TopMenuItem`，新类起名先搜一下。
 - **保存文件夹**：默认文件夹走 MediaStore，自选的走系统文件夹选择器（SAF），没有存储权限，不能直接用 `File` 写。建文件时 MIME 必须和扩展名对得上（`SaveStore.mimeOf`），否则系统会再加一个扩展名。
 - **选文件夹、打开文件的 launcher 注册在 `MainActivity` 上**，别挪进弹窗：系统界面开着时 App 可能被重建，弹窗里注册的会收不到结果。弹窗里的 `LocalContext` 不是 Activity，要在 `SkinDialog` 外面取。
@@ -165,6 +177,7 @@
 
 **测试**
 - App 的单元测试：`app/run_tests.sh`（标签的筛选、编辑规则），不需要手机和签名钥匙。改了 `BoardTags.kt` 就跑一遍。
+- 语音输入用假服务器测（`VoiceTest.kt`）。模拟器上可以改 `cfg.xml` 里的 `voiceEndpoint` 指到 `ws://127.0.0.1:端口`（要 `adb reverse`），界面上没有这一项。不要用电脑上 Hermes 的 Google 密钥。
 - 模拟器很卡时，`adb shell input swipe` 可能只发出按下和抬起，横滑会被当成点按，看着像误选。用 `input motionevent` 一步步发就正常。
 - 电脑上可能还插着真手机，adb 一律写明 `-s emulator-5600`。
 - 模拟器：`toolchain` 里的 AVD，用 `setsid nohup` 无窗口启动，端口 5600。刚开机常弹「System UI isn't responding」，点 Wait。点按用 `uiautomator dump` 按文字找坐标；风格列表靠下的项要先往下滑。

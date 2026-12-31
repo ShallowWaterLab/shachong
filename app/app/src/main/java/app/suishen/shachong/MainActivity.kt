@@ -95,6 +95,23 @@ class MainActivity : ComponentActivity() {
         if (!Notify.allowed(this)) notifPerm.launch(android.Manifest.permission.POST_NOTIFICATIONS)
     }
 
+    private var micGranted: (() -> Unit)? = null
+    private val micPerm = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        val f = micGranted; micGranted = null
+        if (ok) f?.invoke()
+        else if (!shouldShowRequestPermissionRationale(android.Manifest.permission.RECORD_AUDIO)) {
+            // 拒绝过两次，系统不再弹窗，只能到系统设置里开
+            vm.toast = "没有录音权限。请在打开的页面里点「权限」→「麦克风」→ 允许"
+            startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)))
+        } else vm.toast = "没有录音权限，用不了语音输入。再点一次麦克风可以重新选择"
+    }
+    /** 第一次点麦克风时才申请录音权限，允许了接着做 f。 */
+    fun withMic(f: () -> Unit) {
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) { f(); return }
+        micGranted = f
+        micPerm.launch(android.Manifest.permission.RECORD_AUDIO)
+    }
+
     /** 设置页里打开通知开关时调用。 */
     fun requestNotif() {
         if (Notify.allowed(this)) return
@@ -187,6 +204,7 @@ private fun Root(vm: AppModel) {
         Screen.Guide -> GuideScreen(vm)
         Screen.Changelog -> ChangelogScreen(vm)
         Screen.Board -> BoardScreen(vm)
+        Screen.Voice -> VoiceSettingsScreen(vm)
         Screen.ServerInfo -> ServerInfoScreen(vm)
         Screen.Terminal -> TerminalScreen(vm)
         Screen.Sessions -> if (vm.style.skinned) SkinnedSessions(vm) else SessionsScreen(vm)
@@ -274,14 +292,13 @@ private fun SessionsScreen(vm: AppModel) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ChatScreen(vm: AppModel) {
-    var input by remember { mutableStateOf("") }
+    var input by vm::input
     var showDownload by rememberSaveable { mutableStateOf(false) }
     var showModes by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) vm.upload(uri) { path ->
-            input = (if (input.isBlank()) "" else input.trimEnd() + "\n") + "（我上传了文件：$path）"
-        }
+        val k = vm.draftKey
+        if (uri != null) vm.upload(uri) { path -> vm.appendDraft(k, "（我上传了文件：$path）") }
     }
     BackHandler { vm.leaveChat(); vm.screen = Screen.Sessions }
     LaunchedEffect(vm.items.size) {
@@ -318,6 +335,7 @@ private fun ChatScreen(vm: AppModel) {
         },
         bottomBar = {
             Surface(tonalElevation = 3.dp) { Column {
+                VoiceStrip(vm, null)
                 ShellHint(vm, input, MaterialTheme.colorScheme.onSurfaceVariant)
                 Row(
                     Modifier.fillMaxWidth().navigationBarsPadding().imePadding().padding(8.dp),
@@ -328,6 +346,7 @@ private fun ChatScreen(vm: AppModel) {
                         input, { input = it }, modifier = Modifier.weight(1f),
                         placeholder = { Text("给 ${vm.chatAgent} 发消息") }, maxLines = 6
                     )
+                    Box(Modifier.height(56.dp), contentAlignment = Alignment.Center) { MicButton(vm, MaterialTheme.colorScheme.onSurfaceVariant) }
                     if (vm.busy) {
                         TextButton(onClick = { vm.interrupt() }) { Text("中断") }
                     } else {

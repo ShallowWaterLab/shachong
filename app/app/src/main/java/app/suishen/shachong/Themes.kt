@@ -354,7 +354,7 @@ private fun TabCells(sk: Skin, tabs: List<TabCell>) {
                 }
             }
         }
-        UiStyle.Paper -> Column(Modifier.padding(horizontal = 16.dp)) {
+        UiStyle.Paper -> Column(Modifier.padding(horizontal = 16.dp).width(IntrinsicSize.Max)) {   // 能横向滚动时宽度不限，定下来才能居中、画满横线
             Row(Modifier.fillMaxWidth().padding(vertical = 7.dp), horizontalArrangement = Arrangement.Center) {
                 tabs.forEach { c ->
                     val n = c.name; val on = c.on
@@ -715,8 +715,8 @@ fun SkinPermission(sk: Skin, req: Ev, onAllow: () -> Unit, onDeny: () -> Unit) {
 /** 输入栏：附件、输入框、发送/中断。 */
 @Composable
 fun SkinInput(sk: Skin, value: String, onChange: (String) -> Unit, busy: Boolean, canSend: Boolean,
-              onAttach: () -> Unit, onSend: () -> Unit, onInterrupt: () -> Unit) {
-    if (sk.style.isNew) { LInput(sk, value, onChange, busy, canSend, onAttach, onSend, onInterrupt); return }
+              onAttach: () -> Unit, onSend: () -> Unit, onInterrupt: () -> Unit, mic: @Composable () -> Unit = {}) {
+    if (sk.style.isNew) { LInput(sk, value, onChange, busy, canSend, onAttach, onSend, onInterrupt, mic); return }
     val p = sk.p
     val hint = when (sk.style) {
         UiStyle.Paper -> "写下你的话……"
@@ -746,7 +746,7 @@ fun SkinInput(sk: Skin, value: String, onChange: (String) -> Unit, busy: Boolean
             Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("附件", style = sk.text(12.sp, p.dim, spacing = if (sk.style == UiStyle.Dune) 2.sp else androidx.compose.ui.unit.TextUnit.Unspecified),
                     modifier = Modifier.clickable(onClick = onAttach).padding(end = 12.dp))
-                field(Modifier.weight(1f))
+                field(Modifier.weight(1f)); mic()
                 Text(sendLabel, style = sk.text(13.sp, p.acc, FontWeight.Bold, if (sk.style == UiStyle.Dune) 3.sp else androidx.compose.ui.unit.TextUnit.Unspecified),
                     modifier = Modifier.alpha(if (enabled) 1f else 0.4f).then(if (enabled) Modifier.clickable(onClick = act) else Modifier).padding(start = 12.dp))
             }
@@ -755,7 +755,7 @@ fun SkinInput(sk: Skin, value: String, onChange: (String) -> Unit, busy: Boolean
             SkinButton(sk, "📎", false, onClick = onAttach)
             Spacer(Modifier.width(8.dp))
             Box(Modifier.weight(1f).background(Color.White).border(3.dp, p.ink).padding(9.dp)) { field(Modifier.fillMaxWidth()) }
-            Spacer(Modifier.width(8.dp))
+            mic()
             Box(Modifier.alpha(if (enabled) 1f else 0.5f).padding(end = 3.dp, bottom = 3.dp).hardShadow(p.shadow, 3.dp)
                 .background(if (busy) p.a2 else p.acc).border(3.dp, p.ink).then(if (enabled) Modifier.clickable(onClick = act) else Modifier)
                 .padding(horizontal = 12.dp, vertical = 9.dp)) {
@@ -765,7 +765,7 @@ fun SkinInput(sk: Skin, value: String, onChange: (String) -> Unit, busy: Boolean
         UiStyle.Rpg -> SkinBox(sk, outer.padding(start = 18.dp, end = 18.dp, top = 6.dp, bottom = 14.dp), pad = PaddingValues(horizontal = 10.dp, vertical = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("B 附件", style = sk.text(12.sp, p.dim), modifier = Modifier.clickable(onClick = onAttach).padding(end = 10.dp))
-                field(Modifier.weight(1f))
+                field(Modifier.weight(1f)); mic()
                 Text(sendLabel, style = sk.text(13.sp, p.ink, FontWeight.Bold),
                     modifier = Modifier.alpha(if (enabled) 1f else 0.4f).then(if (enabled) Modifier.clickable(onClick = act) else Modifier).padding(start = 10.dp))
             }
@@ -774,7 +774,7 @@ fun SkinInput(sk: Skin, value: String, onChange: (String) -> Unit, busy: Boolean
             .background(p.card, RoundedCornerShape(26.dp)).border(1.dp, p.edge, RoundedCornerShape(26.dp))
             .padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Text("📎", fontSize = 16.sp, modifier = Modifier.clickable(onClick = onAttach).padding(end = 10.dp))
-            field(Modifier.weight(1f))
+            field(Modifier.weight(1f)); mic()
             Text(sendLabel, style = sk.text(14.sp, p.acc, FontWeight.SemiBold),
                 modifier = Modifier.alpha(if (enabled) 1f else 0.4f).then(if (enabled) Modifier.clickable(onClick = act) else Modifier).padding(start = 10.dp))
         }

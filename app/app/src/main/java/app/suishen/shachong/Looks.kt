@@ -677,7 +677,7 @@ fun LPermission(sk: Skin, tool: String, detail: String, onAllow: () -> Unit, onD
 /** 输入栏。 */
 @Composable
 fun LInput(sk: Skin, value: String, onChange: (String) -> Unit, busy: Boolean, canSend: Boolean,
-           onAttach: () -> Unit, onSend: () -> Unit, onInterrupt: () -> Unit) {
+           onAttach: () -> Unit, onSend: () -> Unit, onInterrupt: () -> Unit, mic: @Composable () -> Unit) {
     val p = sk.p
     val hint = when (sk.style) {
         UiStyle.Ink -> "提笔……"; UiStyle.Neon -> "> type_"; UiStyle.Journal -> "写点什么吧～"
@@ -697,6 +697,7 @@ fun LInput(sk: Skin, value: String, onChange: (String) -> Unit, busy: Boolean, c
         UiStyle.Win95 -> Row(outer.background(p.card).bevel(true).padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
             LButton(sk, "📎", false, Modifier, true, onAttach)
             Box(Modifier.weight(1f).padding(horizontal = 6.dp).background(Color.White).bevel(false).padding(8.dp)) { field(Modifier.fillMaxWidth()) }
+            mic()
             LButton(sk, send, true, Modifier, enabled, act)
         }
         UiStyle.Swiss, UiStyle.Ink -> Column(outer.padding(horizontal = 16.dp)) {
@@ -704,7 +705,7 @@ fun LInput(sk: Skin, value: String, onChange: (String) -> Unit, busy: Boolean, c
                 if (sk.style == UiStyle.Swiss) SolidColor(p.ink) else Brush.horizontalGradient(listOf(p.ink.copy(alpha = 0.6f), Color.Transparent))))
             Row(Modifier.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(attach, style = sk.t(12.sp, p.dim, FontWeight.Bold), modifier = Modifier.clickable(onClick = onAttach).padding(end = 12.dp))
-                field(Modifier.weight(1f))
+                field(Modifier.weight(1f)); mic()
                 if (sk.style == UiStyle.Ink) Box(Modifier.padding(start = 10.dp).alpha(if (enabled) 1f else 0.4f).size(36.dp)
                     .background(p.acc, RoundedCornerShape(3.dp)).then(if (enabled) Modifier.clickable(onClick = act) else Modifier), contentAlignment = Alignment.Center) {
                     Text(send, style = sk.t(15.sp, p.onAcc, FontWeight.Bold))
@@ -723,7 +724,7 @@ fun LInput(sk: Skin, value: String, onChange: (String) -> Unit, busy: Boolean, c
         }).padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(attach, style = sk.t(13.sp, if (sk.style == UiStyle.Neon) p.edge else p.dim, FontWeight.Bold),
                 modifier = Modifier.clickable(onClick = onAttach).padding(end = 10.dp))
-            field(Modifier.weight(1f))
+            field(Modifier.weight(1f)); mic()
             Text(send, style = sk.t(14.sp, p.acc, FontWeight.Bold, if (sk.style == UiStyle.Neon || sk.style == UiStyle.Hud) 2.sp else TextUnit.Unspecified),
                 modifier = Modifier.alpha(if (enabled) 1f else 0.4f).then(if (enabled) Modifier.clickable(onClick = act) else Modifier).padding(start = 10.dp))
         }

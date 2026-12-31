@@ -53,21 +53,21 @@ internal fun PageScaffold(title: String, onBack: (() -> Unit)?, actions: @Compos
 }
 
 @Composable
-private fun SectionLabel(text: String) {
+internal fun SectionLabel(text: String) {
     Text(text, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary,
         modifier = Modifier.padding(start = 4.dp, top = 20.dp, bottom = 8.dp))
 }
 
 /** 一组设置项的圆角卡片。 */
 @Composable
-private fun Group(content: @Composable ColumnScope.() -> Unit) {
+internal fun Group(content: @Composable ColumnScope.() -> Unit) {
     Surface(shape = RoundedCornerShape(16.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
         modifier = Modifier.fillMaxWidth()) { Column(content = content) }
 }
 
 /** 点进二级页的一行。 */
 @Composable
-private fun NavRow(title: String, value: String = "", sub: String = "", onClick: () -> Unit) {
+internal fun NavRow(title: String, value: String = "", sub: String = "", onClick: () -> Unit) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
@@ -80,7 +80,7 @@ private fun NavRow(title: String, value: String = "", sub: String = "", onClick:
 }
 
 @Composable
-private fun Hint(text: String) {
+internal fun Hint(text: String) {
     Text(text, fontSize = 12.sp, lineHeight = 18.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(horizontal = 4.dp, vertical = 6.dp))
 }
@@ -164,6 +164,9 @@ fun SettingsScreen(vm: AppModel) {
             }
         }
         Hint("填了以后，会话列表和会话页右上角的「⋮」菜单里会出现「Agents' Bar」，按当前的界面风格显示。留空就不显示。")
+
+        SectionLabel("语音输入")
+        Group { NavRow("语音输入", if (vm.voiceKeyTail.isEmpty()) "未设置" else "已设置", sub = "点麦克风说话，自动变成文字。需要你自己的 Gemini 密钥") { vm.openVoiceSettings() } }
 
         SectionLabel("通知")
         Group {

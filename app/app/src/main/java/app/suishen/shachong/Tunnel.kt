@@ -104,6 +104,19 @@ class Prefs(private val ctx: Context) {
     var boardTab: String
         get() = p.getString("boardTab", BoardTags.ALL) ?: BoardTags.ALL
         set(v) = p.edit().putString("boardTab", v).apply()
+    // 语音输入（密钥加密保存，见 KeyVault）
+    val voiceKey = KeyVault(p)
+    var voiceSend: String
+        get() = p.getString("voiceSend", "countdown") ?: "countdown"
+        set(v) = p.edit().putString("voiceSend", v).apply()
+    var voiceWords: String
+        get() = p.getString("voiceWords", "") ?: ""
+        set(v) = p.edit().putString("voiceWords", v).apply()
+    var voiceModel: String
+        get() = p.getString("voiceModel", VOICE_MODEL) ?: VOICE_MODEL
+        set(v) = p.edit().putString("voiceModel", v).apply()
+    /** 只给测试用：改成本机的假服务器。界面上没有这一项。 */
+    val voiceEndpoint: String get() = p.getString("voiceEndpoint", VOICE_ENDPOINT) ?: VOICE_ENDPOINT
     /** 下载和导出存到哪个文件夹（系统文件夹选择器给的地址）；空 = 默认的 下载/随身沙虫。 */
     var saveDirUri: String
         get() = p.getString("saveDirUri", "") ?: ""

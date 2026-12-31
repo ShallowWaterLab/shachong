@@ -67,7 +67,7 @@ fun SkinMoreButton(sk: Skin, color: Color, items: List<TopMenuItem>, label: Stri
 }
 
 /** 菜单叠在内容上，底色必须不透明：报刊的卡片默认透明，玻璃、霓虹的卡片半透明，都换成实色。 */
-private fun menuFill(sk: Skin): Color = if (sk.p.card.alpha >= 0.95f) sk.p.card else sk.p.bg.copy(alpha = 1f)
+internal fun menuFill(sk: Skin): Color = if (sk.p.card.alpha >= 0.95f) sk.p.card else sk.p.bg.copy(alpha = 1f)
 private fun menuInk(sk: Skin): Color = if (sk.style == UiStyle.Brutal && !sk.dark) Color(0xFF111111) else sk.p.ink
 
 /** 气泡、终端、Claude 三种风格：系统样式的「⋮」和下拉菜单。 */

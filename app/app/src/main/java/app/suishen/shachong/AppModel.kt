@@ -25,7 +25,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /** Settings 是设置一级页；ConnEdit / StylePick / PubKey / ServerInfo 是它的二级页。 */
-enum class Screen { Sessions, Chat, Settings, ConnEdit, StylePick, PubKey, ServerInfo, Terminal, Guide, Changelog, Board }
+enum class Screen { Sessions, Chat, Settings, ConnEdit, StylePick, PubKey, ServerInfo, Terminal, Guide, Changelog, Board, Voice }
 
 /**
  * 连接二维码里的内容：shachong://setup?h=SSH主机&u=用户&p=SSH端口&r=服务端口&t=令牌&n=显示名称
@@ -520,6 +520,77 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
 
     // ---------- 对话 ----------
 
+    // ---------- 输入框草稿和语音输入（VoiceCore.kt） ----------
+
+    /** 每个会话一份草稿，切走再回来还在。新会话还没有编号，按连接和项目记。 */
+    private val drafts = mutableStateMapOf<String, String>()
+    val draftKey: String get() = sessionId ?: "new:$currentId:$chatProject"
+    var input: String
+        get() = drafts[draftKey] ?: ""
+        set(v) { drafts[draftKey] = v }
+    fun appendDraft(key: String, s: String) { drafts[key] = (drafts[key] ?: "").let { if (it.isBlank()) "" else it.trimEnd() + "\n" } + s }
+
+    val voice = VoiceCtl(viewModelScope, java.io.File(app.cacheDir, "voice.pcm"), { PhoneMic(app) }, object : VoiceHost {
+        override fun getText(key: String) = drafts[key] ?: ""
+        override fun setText(key: String, text: String) { drafts[key] = text }
+        override fun trySend(key: String): Boolean {
+            if (key != draftKey || screen != Screen.Chat || !foreground) return false
+            val ok = send(getText(key).trim())
+            if (ok) drafts[key] = ""
+            return ok
+        }
+        override fun toast(s: String) { this@AppModel.toast = s }
+        override fun online() = hasNet(app)
+    })
+    /** 只留末 4 位给界面看，完整的用到时才解密。 */
+    var voiceKeyTail by mutableStateOf(prefs.voiceKey.load().takeLast(4))
+        private set
+    var voiceSend by mutableStateOf(prefs.voiceSend)
+        private set
+    var voiceWords by mutableStateOf(prefs.voiceWords)
+        private set
+    var voiceModel by mutableStateOf(prefs.voiceModel)
+        private set
+    var voiceTest by mutableStateOf("")
+    var voiceTesting by mutableStateOf(false)
+        private set
+    private var voiceReturn = Screen.Settings
+    fun changeVoiceSend(v: String) { voiceSend = v; prefs.voiceSend = v }
+    fun changeVoiceWords(v: String) { voiceWords = v; prefs.voiceWords = v }
+    fun changeVoiceModel(v: String) { voiceModel = v; prefs.voiceModel = v }
+    fun clearVoiceKey() { prefs.voiceKey.clear(); voiceKeyTail = ""; toast = "已清除密钥" }
+    /** 从会话页进来的，返回时回到会话，对话连接不断。 */
+    fun openVoiceSettings() { voiceReturn = if (screen == Screen.Chat) Screen.Chat else Screen.Settings; voiceTest = ""; screen = Screen.Voice }
+    fun closeVoiceSettings() { screen = voiceReturn }
+    private fun voiceCfg(key: String) = VoiceCfg(key, voiceModel, VoiceRules.words(voiceWords), voiceSend, prefs.voiceEndpoint)
+
+    /** 点麦克风：正在录就停；没密钥去设置；没权限先申请。 */
+    fun tapMic(act: MainActivity?) {
+        if (voice.phase == VoicePhase.Recording && voice.target == draftKey) { voice.stop(); return }
+        if (voiceKeyTail.isEmpty()) { openVoiceSettings(); return }
+        val target = draftKey
+        act?.withMic {
+            val key = prefs.voiceKey.load()
+            if (key.isEmpty()) { voiceKeyTail = ""; openVoiceSettings() }
+            else if (target == draftKey && screen == Screen.Chat) voice.start(target, voiceCfg(key))
+        }
+    }
+
+    /** 可能是去设置里换了密钥、模型回来重试的，用最新的。 */
+    fun retryVoice() { voice.retry(voiceCfg(prefs.voiceKey.load())) }
+
+    /** 真的连一次 Google，密钥和模型都被接受了才保存。 */
+    fun testVoiceKey(key: String, onSaved: () -> Unit) {
+        voiceTesting = true; voiceTest = ""
+        viewModelScope.launch {
+            val e = checkVoice(voiceCfg(key)) { hasNet(app) }
+            voiceTesting = false
+            if (e != null) voiceTest = "没有保存：" + e.text
+            else if (prefs.voiceKey.save(key)) { voiceKeyTail = key.takeLast(4); toast = "可以用，已保存"; onSaved() }
+            else voiceTest = "没有保存：手机的加密存储用不了"
+        }
+    }
+
     fun openSession(id: String?) {
         leaveChat()
         screen = Screen.Chat
@@ -543,6 +614,7 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
     }
 
     fun leaveChat() {
+        voice.interrupt()
         gen++
         ws?.close(1000, null)
         ws = null
@@ -616,7 +688,9 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
         if (ev.seq > 0 && ev.type != "session") lastSeq = maxOf(lastSeq, ev.seq)
         when (ev.type) {
             "session" -> {
+                val was = draftKey
                 sessionId = ev.sessionId
+                if (was != draftKey) { drafts.remove(was)?.let { drafts[draftKey] = it }; voice.rename(was, draftKey) }
                 if (ev.agentName.isNotBlank()) noteAgents(mapOf((chatProject ?: "") to ev.agentName))
                 busy = ev.value
                 mode = ev.mode
@@ -660,6 +734,7 @@ class AppModel(private val app: Application) : AndroidViewModel(app) {
     var foreground = false
         set(v) {
             field = v
+            if (!v) voice.interrupt()
             if (v) { startWatch(); if (screen == Screen.Chat) sessionId?.let { Notify.clearFor(app, it) } }
             // 看着会话时来的确认请求没发通知；没批准就离开了，补发一条，免得它一直干等
             else asks.toList().forEach { (sid, a) -> if (sid !in askNotified && (live[sid]?.pending ?: 0) > 0) live[sid]?.let { gotAsk(it, a.first, a.second) } }

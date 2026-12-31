@@ -39,6 +39,7 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     buildFeatures { compose = true }
+    testOptions { unitTests.isReturnDefaultValues = true }
     packaging { resources { excludes += listOf("/META-INF/{AL2.0,LGPL2.1}", "META-INF/versions/*/OSGI-INF/MANIFEST.MF") } }
 }
 
@@ -68,5 +69,6 @@ dependencies {
     implementation("com.github.termux.termux-app:terminal-emulator:v0.118.1")
     // 单元测试（只测不依赖界面的规则）；安卓自带的 org.json 在电脑上是空壳，测试时换成真的
     testImplementation("junit:junit:4.13.2")
+    testImplementation("com.squareup.okhttp3:mockwebserver:4.12.0")   // 假的语音服务器
     testImplementation("org.json:json:20240303")
 }

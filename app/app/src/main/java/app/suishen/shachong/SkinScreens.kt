@@ -99,14 +99,13 @@ fun SkinnedSessions(vm: AppModel) {
 @Composable
 fun SkinnedChat(vm: AppModel) {
     val sk = rememberSkin(vm.style)
-    var input by remember { mutableStateOf("") }
+    var input by vm::input
     var showDownload by rememberSaveable { mutableStateOf(false) }
     var showModes by remember { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) vm.upload(uri) { path ->
-            input = (if (input.isBlank()) "" else input.trimEnd() + "\n") + "（我上传了文件：$path）"
-        }
+        val k = vm.draftKey
+        if (uri != null) vm.upload(uri) { path -> vm.appendDraft(k, "（我上传了文件：$path）") }
     }
     BackHandler { vm.leaveChat(); vm.screen = Screen.Sessions }
     LaunchedEffect(vm.items.size) {
@@ -138,11 +137,12 @@ fun SkinnedChat(vm: AppModel) {
             vm.permissions.firstOrNull()?.let { req ->
                 SkinPermission(sk, req, onAllow = { vm.answer(req.id, true) }, onDeny = { vm.answer(req.id, false) })
             }
+            VoiceStrip(vm, sk)
             ShellHint(vm, input, sk.p.dim)
             SkinInput(sk, input, { input = it }, busy = vm.busy, canSend = input.isNotBlank() && vm.connected,
                 onAttach = { picker.launch("*/*") },
                 onSend = { if (input.isNotBlank() && vm.send(input.trim())) input = "" },
-                onInterrupt = { vm.interrupt() })
+                onInterrupt = { vm.interrupt() }, mic = { MicButton(vm, micColor(sk)) })
         }
     } }
 
